@@ -1,232 +1,244 @@
-// Chennai College of Arts & Science - 9 UG Courses
-const courses = [
-    "B.Sc - Visual Communication",
-    "B.Sc - Computer Science",
-    "B.Sc - Computer Science with Data Science",
-    "B.Sc - Computer Science with AI",
-    "BCA - Computer Application",
-    "B.Com - General",
-    "B.Com - Computer Application",
-    "B.Com - Accounting & Finance",
-    "BBA - Business Administration"
-];
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getFirestore,
+  collection,
+  addDoc,
+  getDocs,
+  query,
+  where,
+  onSnapshot,
+  deleteDoc,
+  doc,
+  orderBy,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// Admin Username & Password source
-const ADMIN_USERNAME = "CCAS";
-const ADMIN_SECRET = "CCAS@123";
-let ADMIN_PASS_HASH = "";
+const firebaseConfig = {
+  apiKey: "AIzaSyAPsulLUU8eIr_-IUFWfMcMBxPZ31zznBw",
+  authDomain: "ccas-admission.firebaseapp.com",
+  projectId: "ccas-admission",
+  storageBucket: "ccas-admission.firebasestorage.app",
+  messagingSenderId: "192164671983",
+  appId: "1:192164671983:web:b6f411ede3fa51ff17861a",
+  measurementId: "G-XD4VH226EE"
+};
 
-document.addEventListener("DOMContentLoaded", async function () {
-    populateCourses();
-    setupFormListeners();
-    if (window.crypto && window.crypto.subtle) {
-        ADMIN_PASS_HASH = await sha256Hex(ADMIN_SECRET);
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const admissionsRef = collection(db, "admissions");
+
+// DOM Elements
+const admissionForm = document.getElementById("admissionForm");
+const submitBtn = document.getElementById("submitBtn");
+const statusMsg = document.getElementById("statusMsg");
+
+const studentSection = document.getElementById("studentSection");
+const adminLoginSection = document.getElementById("adminLoginSection");
+const adminDashboard = document.getElementById("adminDashboard");
+
+const adminToggleBtn = document.getElementById("adminToggleBtn");
+const cancelLoginBtn = document.getElementById("cancelLoginBtn");
+const adminLoginForm = document.getElementById("adminLoginForm");
+const loginError = document.getElementById("loginError");
+const logoutBtn = document.getElementById("logoutBtn");
+
+const applicationsTable = document.getElementById("applicationsTable");
+const totalCount = document.getElementById("totalCount");
+const searchInput = document.getElementById("searchInput");
+const exportCsvBtn = document.getElementById("exportCsvBtn");
+
+let allApplications = [];
+let unsubscribeLive = null;
+
+// Show Status Message
+function showStatus(text, isSuccess) {
+  statusMsg.textContent = text;
+  statusMsg.className = `status-msg ${isSuccess ? "status-success" : "status-error"}`;
+  statusMsg.classList.remove("hidden");
+}
+
+// Submit Student Pre-Admission Form
+admissionForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  statusMsg.classList.add("hidden");
+
+  const name = document.getElementById("studentName").value.trim();
+  const mobile = document.getElementById("mobile").value.trim();
+  const email = document.getElementById("email").value.trim();
+  const course = document.getElementById("course").value;
+  const marks = document.getElementById("marks").value.trim();
+  const school = document.getElementById("school").value.trim();
+
+  if (!/^[6-9]\d{9}$/.test(mobile)) {
+    showStatus("Please enter a valid 10-digit Indian mobile number.", false);
+    return;
+  }
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Checking & Submitting...";
+
+  try {
+    // 1. Duplicate Mobile Check in Firestore
+    const dupQuery = query(admissionsRef, where("mobile", "==", mobile));
+    const dupSnap = await getDocs(dupQuery);
+
+    if (!dupSnap.empty) {
+      showStatus(`Mobile number ${mobile} is already registered! Only one application per mobile number is allowed.`, false);
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Submit Pre-Admission Application";
+      return;
     }
+
+    // 2. Generate Unique Application ID
+    const appId = "CCAS26-" + Math.floor(1000 + Math.random() * 9000);
+    const submittedDate = new Date().toLocaleDateString("en-IN");
+
+    // 3. Save to Firestore Cloud
+    await addDoc(admissionsRef, {
+      appId,
+      name,
+      mobile,
+      email: email || "-",
+      course,
+      marks,
+      school,
+      submittedDate,
+      createdAt: serverTimestamp()
+    });
+
+    showStatus(`Application Submitted Successfully! Your Reference ID is ${appId}. Our admission team will contact you soon.`, true);
+    admissionForm.reset();
+  } catch (error) {
+    console.error("Firestore Error:", error);
+    showStatus("Error saving application. Please check your internet connection and try again.", false);
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Submit Pre-Admission Application";
+  }
 });
 
-function populateCourses() {
-    const courseList = document.getElementById("courseList");
-    const selectedCourse = document.getElementById("selectedCourse");
-    const courseFilter = document.getElementById("courseFilter");
+// Navigation: Open Admin Login
+adminToggleBtn.addEventListener("click", () => {
+  studentSection.classList.add("hidden");
+  adminDashboard.classList.add("hidden");
+  adminLoginSection.classList.remove("hidden");
+  loginError.classList.add("hidden");
+});
 
-    courses.forEach(courseName => {
-        if (courseList) {
-            const card = document.createElement("div");
-            card.className = "course-item";
-            card.innerHTML = `
-                <h3>${courseName}</h3>
-                <button type="button" class="btn-select" onclick="chooseCourse('${courseName.replace(/'/g, "\\'")}')">Book Seat</button>
-            `;
-            courseList.appendChild(card);
-        }
+cancelLoginBtn.addEventListener("click", () => {
+  adminLoginSection.classList.add("hidden");
+  studentSection.classList.remove("hidden");
+});
 
-        if (selectedCourse) {
-            const opt1 = document.createElement("option");
-            opt1.value = courseName;
-            opt1.textContent = courseName;
-            selectedCourse.appendChild(opt1);
-        }
+// Admin Login Verification
+adminLoginForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const user = document.getElementById("adminUser").value.trim();
+  const pass = document.getElementById("adminPass").value.trim();
 
-        if (courseFilter) {
-            const opt2 = document.createElement("option");
-            opt2.value = courseName;
-            opt2.textContent = courseName;
-            courseFilter.appendChild(opt2);
-        }
+  if (user === "CCAS" && pass === "CCAS@123") {
+    adminLoginSection.classList.add("hidden");
+    adminDashboard.classList.remove("hidden");
+    adminLoginForm.reset();
+    startLiveSync();
+  } else {
+    loginError.classList.remove("hidden");
+  }
+});
+
+// Logout
+logoutBtn.addEventListener("click", () => {
+  if (unsubscribeLive) unsubscribeLive();
+  adminDashboard.classList.add("hidden");
+  studentSection.classList.remove("hidden");
+});
+
+// Real-Time Cloud Sync Listener
+function startLiveSync() {
+  const q = query(admissionsRef, orderBy("createdAt", "desc"));
+  unsubscribeLive = onSnapshot(q, (snapshot) => {
+    allApplications = snapshot.docs.map((docSnap) => ({
+      docId: docSnap.id,
+      ...docSnap.data()
+    }));
+    totalCount.textContent = allApplications.length;
+    renderTable(allApplications);
+  });
+}
+
+// Render Admin Table
+function renderTable(list) {
+  if (list.length === 0) {
+    applicationsTable.innerHTML = `<tr><td colspan="8" style="text-align:center;">No applications found.</td></tr>`;
+    return;
+  }
+
+  applicationsTable.innerHTML = list
+    .map(
+      (item) => `
+      <tr>
+        <td><strong>${item.appId || "-"}</strong></td>
+        <td>${item.name}</td>
+        <td>${item.mobile}</td>
+        <td>${item.course}</td>
+        <td>${item.marks}</td>
+        <td>${item.school}</td>
+        <td>${item.submittedDate || "-"}</td>
+        <td><button class="delete-btn" data-id="${item.docId}">Delete</button></td>
+      </tr>
+    `
+    )
+    .join("");
+
+  // Attach Delete Events
+  document.querySelectorAll(".delete-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.getAttribute("data-id");
+      if (confirm("Are you sure you want to delete this record?")) {
+        await deleteDoc(doc(db, "admissions", id));
+      }
     });
+  });
 }
 
-function chooseCourse(courseName) {
-    switchView("student");
-    const courseSelect = document.getElementById("selectedCourse");
-    const formSection = document.getElementById("bookingFormSection");
-    if (courseSelect) courseSelect.value = courseName;
-    if (formSection) formSection.scrollIntoView({ behavior: "smooth" });
-}
+// Live Search Filter
+searchInput.addEventListener("input", (e) => {
+  const term = e.target.value.toLowerCase();
+  const filtered = allApplications.filter(
+    (item) =>
+      item.name.toLowerCase().includes(term) ||
+      item.mobile.includes(term) ||
+      item.course.toLowerCase().includes(term) ||
+      (item.appId && item.appId.toLowerCase().includes(term))
+  );
+  renderTable(filtered);
+});
 
-function switchView(view) {
-    const studentSec = document.getElementById("studentSection");
-    const adminSec = document.getElementById("adminSection");
-    const navStudent = document.getElementById("navStudent");
-    const navAdmin = document.getElementById("navAdmin");
+// Export CSV
+exportCsvBtn.addEventListener("click", () => {
+  if (allApplications.length === 0) {
+    alert("No records to export!");
+    return;
+  }
 
-    if (!studentSec || !adminSec) return;
+  const headers = ["App ID", "Name", "Mobile", "Email", "Course", "12th Marks", "School", "Date"];
+  const rows = allApplications.map((a) => [
+    a.appId,
+    `"${a.name}"`,
+    a.mobile,
+    a.email,
+    `"${a.course}"`,
+    `"${a.marks}"`,
+    `"${a.school}"`,
+    a.submittedDate
+  ]);
 
-    if (view === "student") {
-        studentSec.style.display = "block";
-        adminSec.style.display = "none";
-        if (navStudent) navStudent.classList.add("active");
-        if (navAdmin) navAdmin.classList.remove("active");
-    } else {
-        studentSec.style.display = "none";
-        adminSec.style.display = "block";
-        if (navAdmin) navAdmin.classList.add("active");
-        if (navStudent) navStudent.classList.remove("active");
-    }
-}
-
-async function sha256Hex(text) {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(text);
-    const hashBuffer = await window.crypto.subtle.digest("SHA-256", data);
-    return Array.from(new Uint8Array(hashBuffer))
-        .map(b => b.toString(16).padStart(2, "0"))
-        .join("");
-}
-
-function setupFormListeners() {
-    const admissionForm = document.getElementById("admissionForm");
-    if (admissionForm) {
-        admissionForm.addEventListener("submit", function (e) {
-            e.preventDefault();
-
-            const phoneInput = document.getElementById("phone").value.trim();
-            const applications = JSON.parse(localStorage.getItem("ccas_admissions")) || [];
-            const msgBox = document.getElementById("bookingSuccessMsg");
-
-            // Check if this mobile number is already registered
-            const existingApp = applications.find(app => app.phone === phoneInput);
-            if (existingApp) {
-                if (msgBox) {
-                    msgBox.className = "alert-warning";
-                    msgBox.style.display = "block";
-                    msgBox.innerHTML = `⚠️ Already Registered! Mobile number <strong>${phoneInput}</strong> is already registered under Application ID <strong>${existingApp.id}</strong> (<strong>${existingApp.course}</strong> — Status: <strong>${existingApp.status}</strong>).`;
-                }
-                return;
-            }
-
-            const appId = "CCAS2026-" + (1001 + applications.length);
-
-            const newApp = {
-                id: appId,
-                name: document.getElementById("studentName").value.trim(),
-                phone: phoneInput,
-                email: document.getElementById("email").value.trim(),
-                hscGroup: document.getElementById("hscGroup").value,
-                hscMarks: document.getElementById("hscMarks").value,
-                course: document.getElementById("selectedCourse").value,
-                status: "Pending",
-                date: new Date().toLocaleDateString()
-            };
-
-            applications.push(newApp);
-            localStorage.setItem("ccas_admissions", JSON.stringify(applications));
-
-            if (msgBox) {
-                msgBox.className = "alert-success";
-                msgBox.style.display = "block";
-                msgBox.innerHTML = `✅ Pre-Admission Booked Successfully! Your Application ID is <strong>${appId}</strong> for <strong>${newApp.course}</strong>. Our admission cell will contact you shortly.`;
-            }
-
-            this.reset();
-        });
-    }
-
-    const adminLoginForm = document.getElementById("adminLoginForm");
-    if (adminLoginForm) {
-        adminLoginForm.addEventListener("submit", async function (e) {
-            e.preventDefault();
-
-            const user = document.getElementById("adminUser").value.trim();
-            const pass = document.getElementById("adminPass").value;
-
-            if (!window.crypto || !window.crypto.subtle) {
-                alert("Please run via Live Server (http://127.0.0.1:5500) to verify login.");
-                return;
-            }
-
-            if (!ADMIN_PASS_HASH) {
-                ADMIN_PASS_HASH = await sha256Hex(ADMIN_SECRET);
-            }
-
-            const enteredHash = await sha256Hex(pass);
-
-            if (user === ADMIN_USERNAME && enteredHash === ADMIN_PASS_HASH) {
-                document.getElementById("adminLoginBox").style.display = "none";
-                document.getElementById("adminDashboard").style.display = "block";
-                renderAdminTable();
-            } else {
-                alert("Invalid Admin Credentials!");
-            }
-        });
-    }
-}
-
-function logoutAdmin() {
-    document.getElementById("adminLoginBox").style.display = "block";
-    document.getElementById("adminDashboard").style.display = "none";
-    document.getElementById("adminLoginForm").reset();
-}
-
-function renderAdminTable() {
-    const applications = JSON.parse(localStorage.getItem("ccas_admissions")) || [];
-    const searchQuery = document.getElementById("searchInput").value.toLowerCase();
-    const filterCourse = document.getElementById("courseFilter").value;
-    const tbody = document.getElementById("applicationsTableBody");
-
-    document.getElementById("totalCount").textContent = applications.length;
-    document.getElementById("pendingCount").textContent = applications.filter(a => a.status === "Pending").length;
-    document.getElementById("approvedCount").textContent = applications.filter(a => a.status === "Approved").length;
-
-    tbody.innerHTML = "";
-
-    const filtered = applications.filter(app => {
-        const matchesSearch = app.name.toLowerCase().includes(searchQuery) || app.id.toLowerCase().includes(searchQuery);
-        const matchesCourse = filterCourse === "ALL" || app.course === filterCourse;
-        return matchesSearch && matchesCourse;
-    });
-
-    if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">No pre-admission records found.</td></tr>`;
-        return;
-    }
-
-    filtered.forEach(app => {
-        const row = document.createElement("tr");
-        row.innerHTML = `
-            <td><strong>${app.id}</strong></td>
-            <td>${app.name}<br><small style="color:#666">${app.email}</small></td>
-            <td>${app.hscGroup}<br><strong>${app.hscMarks} / 600</strong></td>
-            <td>${app.course}</td>
-            <td>${app.phone}</td>
-            <td><span class="badge ${app.status}">${app.status}</span></td>
-            <td>
-                <button type="button" class="action-btn btn-approve" onclick="updateStatus('${app.id}', 'Approved')">Approve</button>
-                <button type="button" class="action-btn btn-reject" onclick="updateStatus('${app.id}', 'Rejected')">Reject</button>
-            </td>
-        `;
-        tbody.appendChild(row);
-    });
-}
-
-function updateStatus(appId, newStatus) {
-    let applications = JSON.parse(localStorage.getItem("ccas_admissions")) || [];
-    applications = applications.map(app => {
-        if (app.id === appId) {
-            app.status = newStatus;
-        }
-        return app;
-    });
-    localStorage.setItem("ccas_admissions", JSON.stringify(applications));
-    renderAdminTable();
-}
+  const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+  const encodedUri = encodeURI(csvContent);
+  const link = document.createElement("a");
+  link.setAttribute("href", encodedUri);
+  link.setAttribute("download", "CCAS_Pre_Admissions_2026.csv");
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+});
