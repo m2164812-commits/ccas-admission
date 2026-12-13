@@ -1,192 +1,142 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chennai College of Arts & Science - Pre-Admission Portal</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chennai College of Arts & Science - Pre-Admission Portal</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <header class="header">
+    <div class="header-inner">
+      <img src="logo.jpeg" alt="CCAS Logo" class="logo" onerror="this.style.display='none'" />
+      <div>
+        <h1>Chennai College of Arts & Science</h1>
+        <p>OMR, Karapakkam, Chennai • UG Pre-Admission Portal (2026–2027)</p>
+      </div>
+    </div>
+    <button id="adminToggleBtn" class="admin-btn">Admin Login</button>
+  </header>
 
-    <!-- Header & Navigation -->
-    <header>
-        <div class="header-content">
-            <div class="brand-box">
-                <img
-                    src="logo.jpeg"
-                    alt="Chennai College of Arts & Science Logo"
-                    class="college-logo"
-                    onerror="handleLogoError(this)"
-                >
-                <div>
-                    <h1>CHENNAI COLLEGE OF ARTS & SCIENCE</h1>
-                    <p>Rajiv Gandhi Salai (OMR) Karapakkam, Chennai - 600 097</p>
-                    <p>Affiliated to University of Madras, Chennai | Recognized by Govt. of Tamil Nadu</p>
-                </div>
-            </div>
-            <nav>
-                <button type="button" id="navStudent" class="nav-btn active" onclick="switchView('student')">Student Portal</button>
-                <button type="button" id="navAdmin" class="nav-btn" onclick="switchView('admin')">Admin Panel</button>
-            </nav>
+  <main class="container">
+    <!-- Student Pre-Admission Form -->
+    <section id="studentSection" class="card">
+      <h2>UG Pre-Admission Seat Booking</h2>
+      <p class="subtitle">Fill in your details below to reserve your pre-admission enquiry slot.</p>
+
+      <form id="admissionForm">
+        <div class="form-group">
+          <label for="studentName">Student Full Name *</label>
+          <input type="text" id="studentName" required placeholder="Enter full name" />
         </div>
-    </header>
 
-    <!-- ================= STUDENT VIEW ================= -->
-    <main id="studentSection" class="container">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="mobile">Mobile Number (10 Digits) *</label>
+            <input type="tel" id="mobile" maxlength="10" pattern="[0-9]{10}" required placeholder="e.g. 9876543210" />
+          </div>
+          <div class="form-group">
+            <label for="email">Email Address</label>
+            <input type="email" id="email" placeholder="student@example.com" />
+          </div>
+        </div>
 
-        <!-- Courses Offered Section -->
-        <section class="card">
-            <h2>UG Courses Offered</h2>
-            <p class="subtitle">Select a course below or fill out the pre-admission form to reserve your seat.</p>
-            <div class="course-grid" id="courseList">
-                <!-- Courses will load dynamically from JS -->
-            </div>
-        </section>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="course">Preferred UG Course *</label>
+            <select id="course" required>
+              <option value="">-- Select UG Course --</option>
+              <option value="Visual Communication">B.Sc. Visual Communication</option>
+              <option value="Computer Science">B.Sc. Computer Science</option>
+              <option value="Computer Science with Data Science">B.Sc. Computer Science with Data Science</option>
+              <option value="Computer Science with AI">B.Sc. Computer Science with AI</option>
+              <option value="Computer Application">BCA (Computer Application)</option>
+              <option value="B.Com General">B.Com General</option>
+              <option value="B.Com Computer Application">B.Com Computer Application</option>
+              <option value="B.Com Accounting & Finance">B.Com Accounting & Finance</option>
+              <option value="BBA Business Administration">BBA (Business Administration)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="marks">12th Percentage / Expected Marks *</label>
+            <input type="text" id="marks" required placeholder="e.g. 85% or Awaiting Result" />
+          </div>
+        </div>
 
-        <!-- Pre-Admission Registration Form -->
-        <section class="card" id="bookingFormSection">
-            <h2>12th Pass Student Pre-Admission Booking</h2>
-            <form id="admissionForm">
-                <div class="form-grid">
-                    <div class="form-group">
-                        <label for="studentName">Full Name (as per 12th Marksheet) *</label>
-                        <input type="text" id="studentName" placeholder="Enter your full name" required>
-                    </div>
+        <div class="form-group">
+          <label for="school">School Name & Location *</label>
+          <input type="text" id="school" required placeholder="Enter previous school name & city" />
+        </div>
 
-                    <div class="form-group">
-                        <label for="phone">Mobile Number *</label>
-                        <input type="tel" id="phone" pattern="[0-9]{10}" placeholder="10-digit mobile number" required>
-                    </div>
+        <button type="submit" id="submitBtn" class="submit-btn">Submit Pre-Admission Application</button>
+      </form>
 
-                    <div class="form-group">
-                        <label for="email">Email ID *</label>
-                        <input type="email" id="email" placeholder="example@gmail.com" required>
-                    </div>
+      <div id="statusMsg" class="status-msg hidden"></div>
+    </section>
 
-                    <div class="form-group">
-                        <label for="hscGroup">12th Standard Group *</label>
-                        <select id="hscGroup" required>
-                            <option value="">-- Select 12th Group --</option>
-                            <option value="Computer Science / Maths">Computer Science / Maths</option>
-                            <option value="Biology / Maths">Biology / Maths</option>
-                            <option value="Commerce / Accountancy">Commerce / Accountancy</option>
-                            <option value="Arts / Vocational">Arts / Vocational</option>
-                        </select>
-                    </div>
+    <!-- Admin Login Modal / Box -->
+    <section id="adminLoginSection" class="card hidden">
+      <h2>Admin Login</h2>
+      <form id="adminLoginForm">
+        <div class="form-group">
+          <label for="adminUser">Username</label>
+          <input type="text" id="adminUser" required placeholder="Enter Admin ID" />
+        </div>
+        <div class="form-group">
+          <label for="adminPass">Password</label>
+          <input type="password" id="adminPass" required placeholder="Enter Password" />
+        </div>
+        <div class="btn-group">
+          <button type="submit" class="submit-btn">Login</button>
+          <button type="button" id="cancelLoginBtn" class="secondary-btn">Back to Form</button>
+        </div>
+      </form>
+      <p id="loginError" class="error-text hidden">Invalid Username or Password!</p>
+    </section>
 
-                    <div class="form-group">
-                        <label for="hscMarks">12th Total Marks (Out of 600) *</label>
-                        <input type="number" id="hscMarks" min="210" max="600" placeholder="e.g., 485" required>
-                    </div>
+    <!-- Admin Dashboard -->
+    <section id="adminDashboard" class="card hidden">
+      <div class="dash-header">
+        <div>
+          <h2>Admin Dashboard — Live Cloud Applications</h2>
+          <p class="subtitle">Real-time synced with Firebase Firestore • Total Applications: <strong id="totalCount">0</strong></p>
+        </div>
+        <div class="btn-group">
+          <button id="exportCsvBtn" class="export-btn">Download CSV</button>
+          <button id="logoutBtn" class="secondary-btn">Logout</button>
+        </div>
+      </div>
 
-                    <div class="form-group">
-                        <label for="selectedCourse">Preferred UG Course *</label>
-                        <select id="selectedCourse" required>
-                            <option value="">-- Choose UG Course --</option>
-                        </select>
-                    </div>
-                </div>
+      <div class="filter-bar">
+        <input type="text" id="searchInput" placeholder="Search by name, mobile, or course..." />
+      </div>
 
-                <button type="submit" class="btn-primary">Submit Pre-Admission Booking</button>
-            </form>
-            <div id="bookingSuccessMsg" class="alert-success" style="display: none;"></div>
-        </section>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>App ID</th>
+              <th>Name</th>
+              <th>Mobile</th>
+              <th>Course</th>
+              <th>12th Marks</th>
+              <th>School</th>
+              <th>Date</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="applicationsTable">
+            <tr><td colspan="8" style="text-align:center;">Loading live records...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
 
-    </main>
+  <footer class="footer">
+    <p>© 2026 Chennai College of Arts & Science, OMR, Karapakkam, Chennai. All Rights Reserved.</p>
+  </footer>
 
-    <!-- ================= ADMIN VIEW ================= -->
-    <main id="adminSection" class="container" style="display: none;">
-
-        <!-- Admin Login Box -->
-        <section id="adminLoginBox" class="card login-card">
-            <h2>Admin Login</h2>
-            <p class="subtitle">College Admission Cell Access Only</p>
-            <form id="adminLoginForm">
-                <div class="form-group">
-                    <label for="adminUser">Username</label>
-                    <input type="text" id="adminUser" autocomplete="username" required>
-                </div>
-                <div class="form-group">
-                    <label for="adminPass">Password</label>
-                    <input type="password" id="adminPass" autocomplete="current-password" required>
-                </div>
-                <button type="submit" class="btn-primary">Login to Dashboard</button>
-            </form>
-        </section>
-
-        <!-- Admin Dashboard (Hidden until login) -->
-        <section id="adminDashboard" style="display: none;">
-            <div class="dashboard-header">
-                <h2>Pre-Admission Applications Dashboard</h2>
-                <button type="button" onclick="logoutAdmin()" class="btn-danger">Logout</button>
-            </div>
-
-            <!-- Stats Cards -->
-            <div class="stats-grid">
-                <div class="stat-box">
-                    <h3 id="totalCount">0</h3>
-                    <p>Total Applications</p>
-                </div>
-                <div class="stat-box pending">
-                    <h3 id="pendingCount">0</h3>
-                    <p>Pending Review</p>
-                </div>
-                <div class="stat-box approved">
-                    <h3 id="approvedCount">0</h3>
-                    <p>Approved</p>
-                </div>
-            </div>
-
-            <!-- Filter & Search -->
-            <div class="card">
-                <div class="filter-bar">
-                    <input type="text" id="searchInput" onkeyup="renderAdminTable()" placeholder="Search by student name or ID...">
-                    <select id="courseFilter" onchange="renderAdminTable()">
-                        <option value="ALL">All Courses</option>
-                    </select>
-                </div>
-
-                <div class="table-responsive">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>App ID</th>
-                                <th>Student Name</th>
-                                <th>12th Group & Marks</th>
-                                <th>Selected Course</th>
-                                <th>Phone</th>
-                                <th>Status</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                        <tbody id="applicationsTableBody">
-                            <!-- Student rows populated via JS -->
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-
-    </main>
-
-    <!-- Footer with College Contact Details -->
-    <footer>
-        <p><strong>FOR ADMISSIONS:</strong> 044-2952 1952, 1953, 1954 | 75400 06630 / 50 / 70</p>
-        <p>Email: admission@thangavelu.edu.in | Website: www.chennaiartscollege.com</p>
-    </footer>
-
-    <script>
-        const logoCandidates = ["logo.png", "logo.jpg", "logo.jpeg", "IMG_7971.webp"];
-        let logoIndex = 0;
-
-        function handleLogoError(imgEl) {
-            if (logoIndex < logoCandidates.length) {
-                imgEl.src = logoCandidates[logoIndex++];
-            } else {
-                imgEl.style.display = "none";
-            }
-        }
-    </script>
-    <script src="script.js"></script>
+  <script type="module" src="script.js"></script>
 </body>
 </html>
